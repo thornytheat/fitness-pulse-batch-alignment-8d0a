@@ -1,0 +1,16 @@
+{
+  "service": "fitness_plan_feats",
+  "active_view_name": "pulse_view_v2",
+  "chan_variance_floor": 1e-8,
+  "ood_js_threshold": 0.22,
+  "ood_z_radius": 3.2,
+  "rookie_min_sessions": 3,
+  "rookie_tenure_days": 14,
+  "max_packet_steps": 8,
+  "age_bracket_resting_hr": {
+    "18-29": 64.0,
+    "30-44": 68.0,
+    "45-59": 71.0,
+    "60+": 74.0
+  }
+}

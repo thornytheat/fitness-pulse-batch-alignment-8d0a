@@ -1,0 +1,26 @@
+[
+  {
+    "member_id": "mem_8801",
+    "age_bracket": "30-44",
+    "tenure_days": 120,
+    "session_anchor_ts": 1733371200,
+    "target_fold": 2,
+    "workouts": [
+      {"workout_id": "w1", "recorded_ts": 1733100000, "fold_id": 0, "resting_hr_bpm": 62.0, "rmssd_ms": 51.0, "vo2_max_mlkg": 45.2, "session_hr_bpm": 142.0, "zone": "z3_tempo"},
+      {"workout_id": "w2", "recorded_ts": 1733200000, "fold_id": 1, "resting_hr_bpm": 61.0, "rmssd_ms": 53.0, "vo2_max_mlkg": 45.6, "session_hr_bpm": 134.0, "zone": "z2_endurance"},
+      {"workout_id": "w3", "recorded_ts": 1733300000, "fold_id": 3, "resting_hr_bpm": 60.0, "rmssd_ms": 55.0, "vo2_max_mlkg": 46.0, "session_hr_bpm": 152.0, "zone": "z4_threshold"}
+    ]
+  },
+  {
+    "member_id": "mem_8802",
+    "age_bracket": "18-29",
+    "tenure_days": 5,
+    "session_anchor_ts": 1733371200,
+    "target_fold": 1,
+    "view_name": "pulse_view_v1",
+    "workouts": [
+      {"workout_id": "w_new1", "recorded_ts": 1733280000, "fold_id": 0, "bpm_rest": 65.0, "hrv_ms": 48.0, "vo2": 43.0, "session_hr_bpm": 138.0, "zone": "z2_endurance"},
+      {"workout_id": "w_new2", "recorded_ts": 1733320000, "fold_id": 2, "bpm_rest": 66.0, "hrv_ms": 46.0, "vo2": 42.5, "session_hr_bpm": 146.0, "zone": "z3_tempo"}
+    ]
+  }
+]

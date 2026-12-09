@@ -1,0 +1,29 @@
+[
+  {
+    "view_name": "pulse_view_v1",
+    "cas_token": 1,
+    "valid_from_ts": 1690000000,
+    "valid_to_ts": 1725000000,
+    "field_remaps": {
+      "bpm_rest": "resting_hr_bpm",
+      "hrv_ms": "rmssd_ms",
+      "vo2": "vo2_max_mlkg"
+    },
+    "zone_priors": {"z1_recovery": 0.22, "z2_endurance": 0.36, "z3_tempo": 0.24, "z4_threshold": 0.13, "z5_peak": 0.05},
+    "cardio_moments": {"resting_hr": {"mu": 67.5, "sigma": 9.2}, "rmssd": {"mu": 44.0, "sigma": 15.0}, "vo2": {"mu": 41.0, "sigma": 6.8}}
+  },
+  {
+    "view_name": "pulse_view_v2",
+    "cas_token": 2,
+    "valid_from_ts": 1725000000,
+    "valid_to_ts": 1910000000,
+    "field_remaps": {
+      "bpm_rest": "resting_hr_bpm",
+      "hrv_ms": "rmssd_ms",
+      "vo2": "vo2_max_mlkg",
+      "hr_avg": "session_hr_bpm"
+    },
+    "zone_priors": {"z1_recovery": 0.20, "z2_endurance": 0.38, "z3_tempo": 0.25, "z4_threshold": 0.12, "z5_peak": 0.05},
+    "cardio_moments": {"resting_hr": {"mu": 66.0, "sigma": 8.8}, "rmssd": {"mu": 46.5, "sigma": 14.2}, "vo2": {"mu": 42.5, "sigma": 7.1}}
+  }
+]

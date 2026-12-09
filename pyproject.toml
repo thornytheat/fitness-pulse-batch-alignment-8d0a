@@ -1,0 +1,13 @@
+[build-system]
+requires = []
+build-backend = ""
+
+[project]
+name = "fitness-plan-feats"
+version = "0.1.0"
+description = "Wearable heart-rate profile feature view migration, OOF leakage shield, and rookie fallback engine"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+fitness-plan-feats = "fitness_plan_feats.cli:entrypoint"

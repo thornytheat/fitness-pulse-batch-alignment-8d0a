@@ -1,0 +1,37 @@
+{
+  "oof_and_future_leakage": {
+    "member_id": "mem_leak_99",
+    "age_bracket": "30-44",
+    "tenure_days": 90,
+    "session_anchor_ts": 1733371200,
+    "target_fold": 2,
+    "workouts": [
+      {"workout_id": "w_clean", "recorded_ts": 1733200000, "fold_id": 0, "resting_hr_bpm": 66.0, "rmssd_ms": 45.0, "vo2_max_mlkg": 42.0, "session_hr_bpm": 135.0, "zone": "z2_endurance"},
+      {"workout_id": "w_same_fold_leak", "recorded_ts": 1733250000, "fold_id": 2, "resting_hr_bpm": 58.0, "rmssd_ms": 62.0, "vo2_max_mlkg": 49.0, "session_hr_bpm": 160.0, "zone": "z4_threshold"},
+      {"workout_id": "w_future_leak", "recorded_ts": 1733379999, "fold_id": 1, "resting_hr_bpm": 55.0, "rmssd_ms": 70.0, "vo2_max_mlkg": 52.0, "session_hr_bpm": 172.0, "zone": "z5_peak"}
+    ]
+  },
+  "sensor_dropout_all_missing": {
+    "member_id": "mem_dropout_77",
+    "age_bracket": "45-59",
+    "tenure_days": 2,
+    "session_anchor_ts": 1733371200,
+    "target_fold": 0,
+    "workouts": [
+      {"workout_id": "w_nan1", "recorded_ts": 1733200000, "fold_id": 1, "resting_hr_bpm": null, "rmssd_ms": null, "vo2_max_mlkg": null, "session_hr_bpm": null, "zone": null},
+      {"workout_id": "w_nan2", "recorded_ts": 1733250000, "fold_id": 2, "resting_hr_bpm": null, "rmssd_ms": null, "vo2_max_mlkg": null, "session_hr_bpm": null, "zone": null}
+    ]
+  },
+  "offset_flatline_hr_ood": {
+    "member_id": "mem_flat_66",
+    "age_bracket": "60+",
+    "tenure_days": 60,
+    "session_anchor_ts": 1733371200,
+    "target_fold": 0,
+    "workouts": [
+      {"workout_id": "w_f1", "recorded_ts": 1733100000, "fold_id": 1, "resting_hr_bpm": 100072.0, "rmssd_ms": 100035.0, "vo2_max_mlkg": 100032.0, "session_hr_bpm": 100180.0, "zone": "z5_peak"},
+      {"workout_id": "w_f2", "recorded_ts": 1733150000, "fold_id": 2, "resting_hr_bpm": 100072.0, "rmssd_ms": 100035.0, "vo2_max_mlkg": 100032.0, "session_hr_bpm": 100180.0, "zone": "z5_peak"},
+      {"workout_id": "w_f3", "recorded_ts": 1733200000, "fold_id": 3, "resting_hr_bpm": 100072.0, "rmssd_ms": 100035.0, "vo2_max_mlkg": 100032.0, "session_hr_bpm": 100180.0, "zone": "z5_peak"}
+    ]
+  }
+}
