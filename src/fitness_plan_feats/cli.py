@@ -70,7 +70,41 @@ def handle_migrate_view(args: argparse.Namespace) -> dict[str, Any]:
 def handle_compile_pack(args: argparse.Namespace) -> dict[str, Any]:
     member = json.loads(Path(args.member_file).read_text(encoding="utf-8"))
     orch = FitnessFeatureOrchestrator(args.vault_db)
-    return orch.compile_member_features(member, batch_width=args.batch_width)
+    return orch.compile_member_features(
+        member,
+        batch_width=args.batch_width,
+        idempotency_key=args.idempotency_key,
+    )
+
+
+def handle_compile_batch(args: argparse.Namespace) -> dict[str, Any]:
+    payload = json.loads(Path(args.batch_file).read_text(encoding="utf-8"))
+    if isinstance(payload, dict):
+        members = list(payload.get("members") or [])
+        request_id = payload.get("request_id") or args.request_id
+        batch_width = payload.get("batch_width") or args.batch_width
+        view_name = payload.get("view_name")
+        view_config_hash = payload.get("view_config_hash")
+    else:
+        members = list(payload)
+        request_id = args.request_id
+        batch_width = args.batch_width
+        view_name = None
+        view_config_hash = None
+    orch = FitnessFeatureOrchestrator(args.vault_db)
+    report = orch.compile_member_batch(
+        members,
+        request_id=request_id,
+        batch_width=batch_width,
+        view_name=view_name,
+        view_config_hash=view_config_hash,
+    )
+    return report.as_dict()
+
+
+def handle_recheck_batch(args: argparse.Namespace) -> dict[str, Any]:
+    orch = FitnessFeatureOrchestrator(args.vault_db)
+    return orch.recheck_batch(args.request_id)
 
 
 def handle_verify_oof(args: argparse.Namespace) -> dict[str, Any]:
@@ -93,6 +127,8 @@ COMMAND_HANDLERS: dict[str, Callable[[argparse.Namespace], dict[str, Any]]] = {
     "degraded": handle_degraded,
     "migrate-view": handle_migrate_view,
     "compile-pack": handle_compile_pack,
+    "compile-batch": handle_compile_batch,
+    "recheck-batch": handle_recheck_batch,
     "verify-oof": handle_verify_oof,
 }
 
@@ -115,7 +151,18 @@ def build_cli_parser() -> argparse.ArgumentParser:
     comp = sub.add_parser("compile-pack", help="Compile feature packet for a member JSON")
     comp.add_argument("--member-file", required=True)
     comp.add_argument("--batch-width", type=int, default=1)
+    comp.add_argument("--idempotency-key", default=None)
     comp.add_argument("--vault-db", default="./pulse_vault.db")
+
+    batch = sub.add_parser("compile-batch", help="Compile a pinned, idempotent multi-member batch")
+    batch.add_argument("--batch-file", required=True)
+    batch.add_argument("--request-id", default=None)
+    batch.add_argument("--batch-width", type=int, default=None)
+    batch.add_argument("--vault-db", default="./pulse_vault.db")
+
+    recheck = sub.add_parser("recheck-batch", help="Re-evaluate a batch request after view rollback")
+    recheck.add_argument("--request-id", required=True)
+    recheck.add_argument("--vault-db", default="./pulse_vault.db")
 
     oof = sub.add_parser("verify-oof", help="Run OOF & PIT leakage verification on member workouts")
     oof.add_argument("--member-file", required=True)

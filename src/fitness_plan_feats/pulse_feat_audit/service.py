@@ -11,6 +11,7 @@ from .audit_sink import (
     aggregate_audit_stats,
     dump_audit_bundle,
     fetch_pulse_audits,
+    write_audit_batch,
     write_pulse_audit_record,
 )
 from .contracts import PulseAuditEntry, PulseAuditStats
@@ -30,6 +31,7 @@ class PulseFeatAuditService:
         leakage_blocked: int,
         imputed_count: int,
         cache_generation: int,
+        idempotency_key: str | None = None,
     ) -> PulseAuditEntry:
         return write_pulse_audit_record(
             vault=self.vault,
@@ -39,7 +41,30 @@ class PulseFeatAuditService:
             leakage_blocked=leakage_blocked,
             imputed_count=imputed_count,
             cache_generation=cache_generation,
+            idempotency_key=idempotency_key,
         )
+
+    def find_idempotent_audit(self, idempotency_key: str) -> PulseAuditEntry | None:
+        """Return the already-committed audit for a retried request, if any."""
+        if not idempotency_key:
+            return None
+        row = self.vault.fetch_one(
+            "SELECT * FROM pulse_audit_trail WHERE idempotency_key = ? LIMIT 1",
+            (idempotency_key,),
+        )
+        if row is None:
+            return None
+        from .audit_sink import _decode_audit_row
+
+        return _decode_audit_row(row)
+
+    def append_audit_batch(self, items: list[dict[str, Any]]) -> list[PulseAuditEntry]:
+        """Atomically persist audits and pending packets for a whole multi-member batch."""
+        return write_audit_batch(self.vault, items)
+
+    def open_transaction(self):
+        """Open one WAL transaction so a batch can stream per-member writes on one connection."""
+        return self.vault.transaction()
 
     def recent_audits(self, limit: int = 50) -> list[PulseAuditEntry]:
         return fetch_pulse_audits(self.vault, limit=limit)

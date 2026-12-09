@@ -20,6 +20,10 @@ class OptimisticCasError(PulseVaultError):
     """Raised when CAS token mismatches persisted profile view version."""
 
 
+class StaleViewVersionError(PulseVaultError):
+    """Raised when a pinned view version is no longer active/valid at dispatch time."""
+
+
 class PulseSqliteVault:
     """SQLite WAL vault wrapper managing schema bootstrap and exclusive transactions."""
 
@@ -48,7 +52,8 @@ class PulseSqliteVault:
             imputed_count INTEGER NOT NULL,
             cache_generation INTEGER NOT NULL,
             packet_json TEXT NOT NULL,
-            created_ts INTEGER NOT NULL
+            created_ts INTEGER NOT NULL,
+            idempotency_key TEXT
         )
         """,
         """
@@ -59,6 +64,34 @@ class PulseSqliteVault:
             bundle_json TEXT NOT NULL,
             written_ts INTEGER NOT NULL
         )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS pending_reco_packets (
+            request_id TEXT NOT NULL,
+            member_id TEXT NOT NULL,
+            packet_id TEXT NOT NULL,
+            slot_index INTEGER NOT NULL,
+            view_name TEXT NOT NULL,
+            view_config_hash TEXT NOT NULL,
+            status TEXT NOT NULL,
+            packet_json TEXT NOT NULL,
+            audit_id INTEGER,
+            created_ts INTEGER NOT NULL,
+            updated_ts INTEGER NOT NULL,
+            PRIMARY KEY (request_id, member_id)
+        )
+        """,
+    )
+
+    INDEX_SQL: tuple[str, ...] = (
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_pulse_audit_idempotency
+            ON pulse_audit_trail(idempotency_key)
+            WHERE idempotency_key IS NOT NULL
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS idx_pending_packets_status
+            ON pending_reco_packets(status, view_config_hash)
         """,
     )
 
@@ -79,8 +112,18 @@ class PulseSqliteVault:
         try:
             for ddl in self.SCHEMA_SQL:
                 conn.execute(ddl)
+            # Migrate legacy tables before creating indexes that depend on new columns.
+            self._migrate_legacy_schema(conn)
+            for ddl in self.INDEX_SQL:
+                conn.execute(ddl)
         finally:
             conn.close()
+
+    def _migrate_legacy_schema(self, conn: sqlite3.Connection) -> None:
+        """Add columns introduced after the initial snapshot without dropping WAL data."""
+        audit_cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(pulse_audit_trail)").fetchall()}
+        if "idempotency_key" not in audit_cols:
+            conn.execute("ALTER TABLE pulse_audit_trail ADD COLUMN idempotency_key TEXT")
 
     def fetch_all(self, query: str, params: tuple[Any, ...] = ()) -> list[sqlite3.Row]:
         conn = self._connect()
@@ -108,6 +151,34 @@ class PulseSqliteVault:
             raise
         finally:
             conn.close()
+
+    def transaction(self) -> "ImmediateTransaction":
+        """Explicit transaction context for batching multiple writes on one connection."""
+        return ImmediateTransaction(self)
+
+
+class ImmediateTransaction:
+    """Context manager holding one WAL connection across several statements."""
+
+    def __init__(self, vault: "PulseSqliteVault") -> None:
+        self._vault = vault
+        self._conn: sqlite3.Connection | None = None
+
+    def __enter__(self) -> sqlite3.Connection:
+        self._conn = self._vault._connect()
+        self._conn.execute("BEGIN IMMEDIATE")
+        return self._conn
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        assert self._conn is not None
+        try:
+            if exc_type is None:
+                self._conn.execute("COMMIT")
+            else:
+                self._conn.execute("ROLLBACK")
+        finally:
+            self._conn.close()
+            self._conn = None
 
 
 def write_atomic_snapshot(target_file: str | Path, data: Any) -> Path:

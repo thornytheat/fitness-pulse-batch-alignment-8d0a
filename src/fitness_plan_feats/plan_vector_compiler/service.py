@@ -77,3 +77,19 @@ class PlanVectorCompilerService:
         p1 = self.compile_packet("parity_w1", profile, [bundle], [decision], target_batch_width=1)
         p8 = self.compile_packet("parity_w8", profile, [bundle], [decision], target_batch_width=8)
         return verify_batch1_vs_batch8(p1, p8)
+
+    def compile_single_member_packet(
+        self,
+        packet_id: str,
+        profile: PulseViewProfile,
+        bundle: CardioNormBundle,
+        decision: RookieFallbackDecision,
+    ) -> CompiledPlanPacket:
+        """Compile one isolated member packet, numerically identical to its batch row."""
+        return self.compile_packet(
+            packet_id=packet_id,
+            profile=profile,
+            bundles=[bundle],
+            decisions=[decision],
+            target_batch_width=1,
+        )

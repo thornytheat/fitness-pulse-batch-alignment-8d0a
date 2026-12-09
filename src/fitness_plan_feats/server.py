@@ -9,7 +9,12 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from fitness_plan_feats import FitnessFeatureOrchestrator
-from fitness_plan_feats.core import OptimisticCasError, PulseVaultError, ViewIntervalOverlapError
+from fitness_plan_feats.core import (
+    OptimisticCasError,
+    PulseVaultError,
+    StaleViewVersionError,
+    ViewIntervalOverlapError,
+)
 
 ENDPOINTS: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/healthz", "desc": "Vault health check and active view hash"},
@@ -17,7 +22,11 @@ ENDPOINTS: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/api/pulse/views", "desc": "Active and historical wearable profile views"},
     {"method": "POST", "path": "/api/pulse/views/activate", "desc": "Upgrade or activate profile view with CAS lock"},
     {"method": "POST", "path": "/api/pulse/features/compile", "desc": "Compile course-plan input packet for member"},
+    {"method": "POST", "path": "/api/pulse/features/batch", "desc": "Compile a pinned, idempotent multi-member batch"},
     {"method": "POST", "path": "/api/pulse/features/batch-check", "desc": "Check batch=1 vs padded batch=8 invariance"},
+    {"method": "GET", "path": "/api/pulse/batch", "desc": "Inspect pending/delivered/superseded packets of a batch request"},
+    {"method": "POST", "path": "/api/pulse/batch/deliver", "desc": "Confirm delivery of still-valid pending packets"},
+    {"method": "POST", "path": "/api/pulse/batch/recheck", "desc": "Re-evaluate a batch after view rollback"},
     {"method": "GET", "path": "/api/pulse/audits", "desc": "Retrieve SQLite WAL pulse audit entries and stats"},
     {"method": "GET", "path": "/api/pulse/drift-report", "desc": "Inspect dropout repair summary and OOD counters"},
 )
@@ -71,7 +80,45 @@ class PulseApiRouter:
             return HTTPStatus.OK, self.orch.activate_profile_view(spec, expected_cas_token=expected_cas, activate=activate)
         if method == "POST" and path == "/api/pulse/features/compile":
             width = int(data.get("batch_width", 1))
-            return HTTPStatus.OK, self.orch.compile_member_features(data, batch_width=width)
+            return HTTPStatus.OK, self.orch.compile_member_features(
+                data,
+                batch_width=width,
+                idempotency_key=data.get("idempotency_key"),
+            )
+        if method == "POST" and path == "/api/pulse/features/batch":
+            members = data.get("members")
+            if not isinstance(members, list):
+                raise ValueError("Field 'members' must be a list of member slot payloads")
+            report = self.orch.compile_member_batch(
+                members,
+                request_id=data.get("request_id"),
+                batch_width=data.get("batch_width"),
+                view_name=data.get("view_name"),
+                view_config_hash=data.get("view_config_hash"),
+            )
+            return HTTPStatus.OK, report.as_dict()
+        if method == "GET" and path == "/api/pulse/batch":
+            request_id = (qs.get("request_id") or [""])[0]
+            if not request_id:
+                raise ValueError("Query parameter 'request_id' is required")
+            packets = self.orch.gateway.get_request_packets(request_id)
+            return HTTPStatus.OK, {
+                "request_id": request_id,
+                "packets": [p.as_dict() for p in packets],
+            }
+        if method == "POST" and path == "/api/pulse/batch/deliver":
+            request_id = str(data.get("request_id") or "")
+            if not request_id:
+                raise ValueError("Field 'request_id' is required")
+            return HTTPStatus.OK, self.orch.confirm_batch_delivery(
+                request_id,
+                member_id=data.get("member_id"),
+            )
+        if method == "POST" and path == "/api/pulse/batch/recheck":
+            request_id = str(data.get("request_id") or "")
+            if not request_id:
+                raise ValueError("Field 'request_id' is required")
+            return HTTPStatus.OK, self.orch.recheck_batch(request_id)
         if method == "POST" and path == "/api/pulse/features/batch-check":
             return HTTPStatus.OK, self.orch.check_batch_parity(data)
         return HTTPStatus.NOT_FOUND, {"error": "ROUTE_NOT_FOUND", "path": path}
@@ -96,6 +143,8 @@ class PulseHttpHandler(BaseHTTPRequestHandler):
         try:
             code, payload = self.router.dispatch("GET", self.path)
             self._reply(code, payload)
+        except StaleViewVersionError as err:
+            self._reply(HTTPStatus.CONFLICT, {"error": type(err).__name__, "detail": str(err)})
         except PulseVaultError as err:
             self._reply(HTTPStatus.BAD_REQUEST, {"error": type(err).__name__, "detail": str(err)})
 
@@ -107,7 +156,7 @@ class PulseHttpHandler(BaseHTTPRequestHandler):
                 raise ValueError("Payload must be a JSON object")
             code, payload = self.router.dispatch("POST", self.path, body)
             self._reply(code, payload)
-        except (OptimisticCasError, ViewIntervalOverlapError) as err:
+        except (OptimisticCasError, ViewIntervalOverlapError, StaleViewVersionError) as err:
             self._reply(HTTPStatus.CONFLICT, {"error": type(err).__name__, "detail": str(err)})
         except (PulseVaultError, ValueError, KeyError, json.JSONDecodeError) as err:
             self._reply(HTTPStatus.BAD_REQUEST, {"error": type(err).__name__, "detail": str(err)})

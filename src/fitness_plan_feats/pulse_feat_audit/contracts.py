@@ -17,6 +17,8 @@ class PulseAuditEntry:
     cache_generation: int
     plan_input_vector: list[float]
     created_ts: int
+    idempotency_key: str | None = None
+    replayed: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -31,6 +33,8 @@ class PulseAuditEntry:
             "cache_generation": self.cache_generation,
             "plan_input_vector": list(self.plan_input_vector),
             "created_ts": self.created_ts,
+            "idempotency_key": self.idempotency_key,
+            "replayed": self.replayed,
         }
 
 
